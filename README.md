@@ -1,23 +1,37 @@
 # RcQrCheckOut
 
-Ein Plugin für Shopware 6, das auf der Bestellbestätigungs-Seite einen GiroCode (Zahlungs-QR) zeigt.
+Shopware-6-Erweiterung für Vorkasse: Nach der Bestellung zeigt die Abschlussseite einen GiroCode. Der Kunde
+scannt ihn mit seiner Banking-App, und die SEPA-Überweisung ist mit Empfänger, IBAN, Betrag und
+Bestellnummer fertig ausgefüllt. Kein Abtippen, keine Zahlendreher, keine Überweisung ohne Bestellnummer.
 
-## Was das Plugin macht
+![Abschlussseite einer Vorkasse-Bestellung mit GiroCode, Empfänger, IBAN und Betrag](docs/images/finish-page.png)
 
-Ist eine Bestellung abgeschlossen, erscheint auf der Finish-Seite ein **GiroCode** (EPC069-12 / „BCD"), also ein Zahlungs-QR-Code für Banking-Apps. Der Kunde scannt ihn mit seiner Banking-App, und die **SEPA-Überweisung** ist mit Empfänger, IBAN, **Betrag** und **Bestellnummer** als Verwendungszweck vorausgefüllt. Gedacht ist das vor allem für Vorkasse.
+## Funktionen
 
-Der GiroCode erscheint nur, wenn:
+| Bereich | Umfang |
+|---|---|
+| Abschlussseite | GiroCode nach EPC069-12 („BCD“, Version 002) mit Empfänger, IBAN in Vierergruppen und Betrag darunter |
+| Bestellmail | Derselbe Code als eingebettetes Bild in der Bestellbestätigung, solange die Zahlung offen ist |
+| Zahlarten | Frei wählbar, für welche Zahlarten der Code erscheint, etwa nur Vorkasse |
+| Verwendungszweck | Vorlage mit `{orderNumber}` und `{amount}` |
+| Prüfung | IBAN nach Mod-97, Feldlängen und Betragsspanne nach EPC; was nicht passt, wird weggelassen statt falsch kodiert |
+| Verkaufskanäle | Alle Einstellungen je Verkaufskanal überschreibbar |
+| Telefon | Beschriftung über dem Wert, IBAN bricht nur zwischen den Gruppen um |
 
-- das Plugin aktiv ist **und**
-- die Zahlart der Bestellung in der konfigurierten Zahlarten-Liste liegt (z. B. Vorkasse) **und**
-- eine gültige IBAN gepflegt ist **und**
-- die Bestellwährung EUR ist (GiroCode unterstützt ausschließlich EUR).
+<img src="docs/images/finish-page-mobile.png" alt="Der GiroCode auf der Abschlussseite am Telefon" width="300">
 
-Andernfalls wird der QR-Code fail-soft weggelassen, ein Seitenfehler entsteht nie.
+Der Code erscheint nur, wenn
 
-### GiroCode in der Bestellbestätigung per Mail
+- die Erweiterung aktiv ist,
+- die Zahlart der Bestellung in der eingestellten Liste steht,
+- eine gültige IBAN und ein Empfänger gepflegt sind und
+- die Bestellung in Euro ist (GiroCode kennt nur EUR).
 
-Unter denselben Bedingungen bekommt die Mail „Bestellbestätigung" (`order_confirmation_mail`) den Code,
+Fehlt eine Bedingung, bleibt der Code weg. Einen Seitenfehler gibt es dabei nie.
+
+## GiroCode in der Bestellbestätigung per Mail
+
+Unter denselben Bedingungen bekommt die Mail „Bestellbestätigung“ (`order_confirmation_mail`) den Code,
 solange die Zahlung offen ist. Die Erweiterung überschreibt die Vorlage nicht; sie stellt die Variable
 `rcGiroCode` bereit und bettet das Bild ein, wenn die Vorlage es verwendet. In die HTML-Fassung der
 Vorlage gehört dafür dieser Baustein, etwa unter die Zahlungsart:
@@ -40,8 +54,8 @@ Vorlage gehört dafür dieser Baustein, etwa unter die Zahlungsart:
 ## Voraussetzungen
 
 - Shopware 6.7 oder 6.8
-- PHP 8.2+
-- Composer-Paket `endroid/qr-code` (`^4.8`) im Shopware-Root (siehe Pre-Install-Schritt unten)
+- PHP 8.2 oder neuer
+- Composer-Paket `endroid/qr-code` (`^4.8`) im Shopware-Hauptverzeichnis (siehe Installation)
 
 ## Installation
 
@@ -69,20 +83,27 @@ php bin/console cache:clear
 
 ## Konfiguration
 
-Admin → Erweiterungen → RcQrCheckOut → Konfiguration:
+Einstellungen → Erweiterungen → RcQrCheckOut → Konfiguration. Alle Felder sind je Verkaufskanal überschreibbar.
 
-**Allgemein**
-- **GiroCode anzeigen** (Default: an)
-- **QR-Code-Größe in Pixeln** (Default: 200, Range 64-1024)
+![Einstellungen der Bankverbindung mit Musterbank](docs/images/settings-bank-details.png)
 
-**Bankverbindung (GiroCode)**
-- **Zahlarten mit GiroCode:** für welche Zahlarten der GiroCode erscheint (z. B. Vorkasse). Leer = für keine.
-- **Empfänger (Kontoinhaber):** Pflicht, max. 70 Zeichen
-- **IBAN:** Pflicht, wird per Mod-97 geprüft
-- **BIC:** optional (bei Inlands-SEPA nicht nötig)
-- **Verwendungszweck-Vorlage:** Platzhalter `{orderNumber}` und `{amount}`, Default „Bestellung {orderNumber}"
+| Feld | Bedeutung | Vorgabe |
+|---|---|---|
+| GiroCode anzeigen | Schaltet die Anzeige ein oder aus | an |
+| QR-Code-Größe in Pixeln | 64 bis 1024 | 200 |
+| Zahlarten mit GiroCode | Für welche Zahlarten der Code erscheint; leer heißt für keine | leer |
+| Empfänger (Kontoinhaber) | Pflicht, höchstens 70 Zeichen | |
+| IBAN | Pflicht, wird per Mod-97 geprüft | |
+| BIC | Freiwillig, bei Überweisungen innerhalb des SEPA-Raums nicht nötig | |
+| Verwendungszweck-Vorlage | Platzhalter `{orderNumber}` und `{amount}`, höchstens 140 Zeichen | „Bestellung {orderNumber}“ |
 
-Alle Felder sind pro Sales-Channel überschreibbar.
+## Grenzen
+
+- Nur Euro. Bestellungen in anderen Währungen bekommen keinen Code.
+- Ob das Konto bei einer Bank existiert, prüft die Erweiterung nicht, nur Form und Prüfziffer der IBAN.
+- In die Bestellmail kommt der Code erst, wenn die Mailvorlage den Baustein oben enthält. Die Vorlage
+  wird nicht überschrieben.
+- Ob eine Zahlung eingegangen ist, weiß die Erweiterung nicht; der Abgleich bleibt Sache der Buchhaltung.
 
 ## Entwicklung
 
@@ -106,6 +127,6 @@ rund 11 ms für den üblichen GiroCode und 35 ms für den längsten erlaubten, b
 64 wie bei 1024 Pixeln; das Markup rund 53 KB, gepackt 3 KB. Zwei großzügige Wächter in
 `QrCodeServiceTest` laufen mit den normalen Tests. Das Messprojekt kommt in kein Ausrollpaket.
 
----
+## Lizenz
 
-Entwickelt von [Ruhrcoder](https://ruhrcoder.de)
+Proprietär (`proprietary` in `composer.json`). Entwickelt von [Ruhrcoder](https://ruhrcoder.de).

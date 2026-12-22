@@ -30,3 +30,5 @@ Thumbs.db
 .env.*.local
 !.env.example
 secrets.json
+
+!docs/
